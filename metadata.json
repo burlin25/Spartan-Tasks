@@ -1,0 +1,6 @@
+{
+  "name": "Spartan Tasks",
+  "description": "Michigan State Spartan-themed mobile to-do app with focused step-by-step task entry, category organization, audio effects, deadline notifications, and weekly progress dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
