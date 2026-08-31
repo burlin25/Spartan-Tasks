@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Calendar, Pin, Trash2, BookOpen, Rocket, Shield, HelpCircle, Flame, Clock, AlertTriangle } from 'lucide-react';
+import { Check, Calendar, Pin, GripVertical, BookOpen, Rocket, Shield, HelpCircle, Flame } from 'lucide-react';
 import { Task, TaskPriority, TaskCategory } from '../types';
 import { soundManager } from '../utils/sound';
 import confetti from 'canvas-confetti';
@@ -7,20 +7,30 @@ import confetti from 'canvas-confetti';
 interface TaskItemProps {
   task: Task;
   onToggleComplete: (id: string) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
   onTogglePin?: (id: string) => void;
   onChangePriority?: (id: string, priority: TaskPriority) => void;
+  onDragStartItem?: (id: string) => void;
+  onDragOverItem?: (id: string) => void;
+  onDragEndItem?: () => void;
+  onDropItem?: (sourceId: string, targetId: string) => void;
+  isBeingDragged?: boolean;
+  isDragTarget?: boolean;
 }
 
 export const TaskItem: React.FC<TaskItemProps> = ({
   task,
   onToggleComplete,
-  onDelete,
   onTogglePin,
   onChangePriority,
+  onDragStartItem,
+  onDragOverItem,
+  onDragEndItem,
+  onDropItem,
+  isBeingDragged = false,
+  isDragTarget = false,
 }) => {
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [showPriorityMenu, setShowPriorityMenu] = useState(false);
+  const [isLocalDragOver, setIsLocalDragOver] = useState(false);
 
   // Category Icon & Styling
   const getCategoryDetails = (category: TaskCategory) => {
@@ -68,7 +78,6 @@ export const TaskItem: React.FC<TaskItemProps> = ({
     e.stopPropagation();
     if (!task.completed) {
       soundManager.playCompleteSound();
-      // Spartan green, gold, and white confetti burst!
       confetti({
         particleCount: 35,
         spread: 60,
@@ -80,15 +89,6 @@ export const TaskItem: React.FC<TaskItemProps> = ({
       soundManager.playUncheckSound();
     }
     onToggleComplete(task.id);
-  };
-
-  const handleDelete = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsDeleting(true);
-    soundManager.playDeleteSound();
-    setTimeout(() => {
-      onDelete(task.id);
-    }, 180);
   };
 
   const cyclePriority = (e: React.MouseEvent) => {
@@ -103,26 +103,83 @@ export const TaskItem: React.FC<TaskItemProps> = ({
     onChangePriority(task.id, nextPri[task.priority]);
   };
 
+  // Drag and Drop Event Handlers
+  const handleDragStart = (e: React.DragEvent) => {
+    e.dataTransfer.setData('text/plain', task.id);
+    e.dataTransfer.effectAllowed = 'move';
+    if (onDragStartItem) {
+      onDragStartItem(task.id);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (!isLocalDragOver) {
+      setIsLocalDragOver(true);
+      if (onDragOverItem) {
+        onDragOverItem(task.id);
+      }
+    }
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsLocalDragOver(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsLocalDragOver(false);
+    const sourceId = e.dataTransfer.getData('text/plain');
+    if (sourceId && onDropItem && sourceId !== task.id) {
+      soundManager.playStepSound();
+      onDropItem(sourceId, task.id);
+    }
+  };
+
+  const handleDragEnd = () => {
+    setIsLocalDragOver(false);
+    if (onDragEndItem) {
+      onDragEndItem();
+    }
+  };
+
   return (
     <div
       id={`task-item-${task.id}`}
-      className={`group relative rounded-2xl p-4 transition-all duration-200 border ${
-        task.completed
-          ? 'bg-zinc-100/70 border-zinc-200/60 opacity-60'
+      draggable={!task.completed}
+      onDragStart={handleDragStart}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      onDragEnd={handleDragEnd}
+      className={`group relative rounded-2xl p-4 transition-all duration-150 border ${
+        isBeingDragged
+          ? 'opacity-40 border-dashed border-[#18453B] bg-emerald-50/50 shadow-inner'
+          : isDragTarget || isLocalDragOver
+          ? 'border-2 border-[#18453B] bg-emerald-50/60 shadow-md translate-y-[-2px]'
+          : task.completed
+          ? 'bg-zinc-100/80 border-zinc-200 opacity-60'
           : task.pinned
           ? 'bg-white border-zinc-300 border-l-4 border-l-[#18453B] shadow-sm'
-          : 'bg-white border-zinc-200/80 hover:border-zinc-300 shadow-sm'
-      } ${isDeleting ? 'scale-95 opacity-0' : 'scale-100'}`}
+          : 'bg-white border-zinc-200 hover:border-zinc-300 shadow-sm'
+      }`}
     >
+      {/* Drag Drop Insertion Indicator Bar */}
+      {(isDragTarget || isLocalDragOver) && (
+        <div className="absolute -top-1 left-2 right-2 h-1 bg-[#18453B] rounded-full animate-pulse pointer-events-none" />
+      )}
+
       {/* Pinned Ribbon */}
       {task.pinned && !task.completed && (
-        <div className="absolute top-0 right-6 bg-[#18453B] text-white text-[9px] font-bold uppercase px-2 py-0.5 rounded-b-md shadow-xs">
+        <div className="absolute top-0 right-10 bg-[#18453B] text-white text-[9px] font-bold uppercase px-2 py-0.5 rounded-b-md shadow-xs">
           Pinned
         </div>
       )}
 
       <div className="flex items-start gap-3.5">
-        {/* Satisfying Spartan Checkbox */}
+        {/* Checkbox */}
         <button
           id={`check-task-${task.id}`}
           onClick={handleCheck}
@@ -147,8 +204,8 @@ export const TaskItem: React.FC<TaskItemProps> = ({
               {task.title}
             </h3>
 
-            {/* Action Buttons (Pin, Delete) */}
-            <div className="flex items-center gap-1 opacity-90 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+            {/* Top Right Action Controls: Drag Handle & Pin */}
+            <div className="flex items-center gap-1 shrink-0">
               {onTogglePin && !task.completed && (
                 <button
                   id={`pin-task-${task.id}`}
@@ -157,7 +214,7 @@ export const TaskItem: React.FC<TaskItemProps> = ({
                     soundManager.playStepSound();
                     onTogglePin(task.id);
                   }}
-                  className={`p-1.5 rounded-lg text-xs transition-colors ${
+                  className={`p-1.5 rounded-lg text-xs transition-colors opacity-90 sm:opacity-0 group-hover:opacity-100 ${
                     task.pinned ? 'text-[#18453B] bg-emerald-50' : 'text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100'
                   }`}
                   title={task.pinned ? 'Unpin' : 'Pin to top'}
@@ -166,14 +223,22 @@ export const TaskItem: React.FC<TaskItemProps> = ({
                 </button>
               )}
 
-              <button
-                id={`delete-task-${task.id}`}
-                onClick={handleDelete}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                title="Delete task"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              {/* Drag Handle Button replacing the trash icon in top right */}
+              {!task.completed && (
+                <button
+                  id={`drag-task-${task.id}`}
+                  type="button"
+                  aria-label="Drag and drop to reorder"
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-[#18453B] hover:bg-emerald-50 cursor-grab active:cursor-grabbing transition-colors touch-none"
+                  title="Drag to reorder in list"
+                  onMouseDown={(e) => {
+                    // Prevent text selection during drag initiation
+                    e.stopPropagation();
+                  }}
+                >
+                  <GripVertical className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -187,7 +252,7 @@ export const TaskItem: React.FC<TaskItemProps> = ({
               {task.courseOrClubTag || catDetails.label}
             </span>
 
-            {/* Priority Badge (Clickable to cycle priority!) */}
+            {/* Priority Badge (Clickable to cycle priority) */}
             <button
               id={`priority-badge-${task.id}`}
               onClick={cyclePriority}

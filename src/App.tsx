@@ -29,7 +29,11 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [sortBy, setSortBy] = useState<'dueDate' | 'priority' | 'title'>('dueDate');
+  const [sortBy, setSortBy] = useState<'custom' | 'dueDate' | 'priority' | 'title'>('priority');
+
+  // Drag and drop state
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+  const [dragTargetId, setDragTargetId] = useState<string | null>(null);
 
   // Modal & Wizard views
   const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
@@ -80,7 +84,16 @@ export default function App() {
   const { overdue, dueToday } = useMemo(() => NotificationManager.checkDeadlines(tasks), [tasks]);
   const urgentTasks = useMemo(() => {
     const highPriActive = tasks.filter(t => !t.completed && t.priority === 'high');
-    return [...overdue, ...highPriActive.filter(t => !overdue.some(o => o.id === t.id))];
+    const combined = [...overdue, ...highPriActive.filter(t => !overdue.some(o => o.id === t.id))];
+    return combined.sort((a, b) => {
+      const priOrder = { high: 0, medium: 1, low: 2 };
+      const priDiff = priOrder[a.priority] - priOrder[b.priority];
+      if (priDiff !== 0) return priDiff;
+      const dueDiff = a.dueDate.localeCompare(b.dueDate);
+      if (dueDiff !== 0) return dueDiff;
+      if (a.dueTime && b.dueTime) return a.dueTime.localeCompare(b.dueTime);
+      return 0;
+    });
   }, [tasks, overdue]);
 
   // Filtered & Sorted Tasks
@@ -117,23 +130,47 @@ export default function App() {
     }
 
     // Sort order
-    result.sort((a, b) => {
-      // Pinned items always on top (if not completed)
-      if (!a.completed && !b.completed) {
-        if (a.pinned && !b.pinned) return -1;
-        if (!a.pinned && b.pinned) return 1;
-      }
+    if (sortBy !== 'custom') {
+      result.sort((a, b) => {
+        // Pinned items always on top (if not completed)
+        if (!a.completed && !b.completed) {
+          if (a.pinned && !b.pinned) return -1;
+          if (!a.pinned && b.pinned) return 1;
+        }
 
-      if (sortBy === 'priority') {
-        const priOrder = { high: 0, medium: 1, low: 2 };
-        return priOrder[a.priority] - priOrder[b.priority];
-      } else if (sortBy === 'title') {
-        return a.title.localeCompare(b.title);
-      } else {
-        // Due Date default
-        return a.dueDate.localeCompare(b.dueDate);
-      }
-    });
+        if (sortBy === 'priority') {
+          const priOrder = { high: 0, medium: 1, low: 2 };
+          const priDiff = priOrder[a.priority] - priOrder[b.priority];
+          if (priDiff !== 0) return priDiff;
+          
+          // Same priority level: sooner due date on top
+          const dueDiff = a.dueDate.localeCompare(b.dueDate);
+          if (dueDiff !== 0) return dueDiff;
+          if (a.dueTime && b.dueTime) return a.dueTime.localeCompare(b.dueTime);
+          if (a.dueTime && !b.dueTime) return -1;
+          if (!a.dueTime && b.dueTime) return 1;
+          return a.title.localeCompare(b.title);
+        } else if (sortBy === 'dueDate') {
+          const dueDiff = a.dueDate.localeCompare(b.dueDate);
+          if (dueDiff !== 0) return dueDiff;
+          if (a.dueTime && b.dueTime) return a.dueTime.localeCompare(b.dueTime);
+          const priOrder = { high: 0, medium: 1, low: 2 };
+          return priOrder[a.priority] - priOrder[b.priority];
+        } else if (sortBy === 'title') {
+          return a.title.localeCompare(b.title);
+        }
+        return 0;
+      });
+    } else {
+      // In custom order mode: pinned items still bubble to the top if any
+      result.sort((a, b) => {
+        if (!a.completed && !b.completed) {
+          if (a.pinned && !b.pinned) return -1;
+          if (!a.pinned && b.pinned) return 1;
+        }
+        return 0;
+      });
+    }
 
     return result;
   }, [tasks, activeTab, priorityFilter, searchQuery, sortBy]);
@@ -218,6 +255,21 @@ export default function App() {
     setTasks(prev =>
       prev.map(t => (t.id === id ? { ...t, priority } : t))
     );
+  };
+
+  const handleReorderTasks = (sourceId: string, targetId: string) => {
+    setTasks(prev => {
+      const sourceIndex = prev.findIndex(t => t.id === sourceId);
+      const targetIndex = prev.findIndex(t => t.id === targetId);
+      if (sourceIndex === -1 || targetIndex === -1 || sourceIndex === targetIndex) return prev;
+      const updated = [...prev];
+      const [moved] = updated.splice(sourceIndex, 1);
+      updated.splice(targetIndex, 0, moved);
+      return updated;
+    });
+    setSortBy('custom');
+    setDraggedTaskId(null);
+    setDragTargetId(null);
   };
 
   const handleAddTask = (newTaskData: Omit<Task, 'id' | 'createdAt' | 'completed'>) => {
@@ -348,9 +400,17 @@ export default function App() {
                       key={task.id}
                       task={task}
                       onToggleComplete={handleToggleComplete}
-                      onDelete={handleDeleteTask}
                       onTogglePin={handleTogglePin}
                       onChangePriority={handleChangePriority}
+                      onDragStartItem={(id) => setDraggedTaskId(id)}
+                      onDragOverItem={(id) => setDragTargetId(id)}
+                      onDragEndItem={() => {
+                        setDraggedTaskId(null);
+                        setDragTargetId(null);
+                      }}
+                      onDropItem={handleReorderTasks}
+                      isBeingDragged={draggedTaskId === task.id}
+                      isDragTarget={dragTargetId === task.id && draggedTaskId !== task.id}
                     />
                   ))}
                 </div>
@@ -427,9 +487,17 @@ export default function App() {
                     key={task.id}
                     task={task}
                     onToggleComplete={handleToggleComplete}
-                    onDelete={handleDeleteTask}
                     onTogglePin={handleTogglePin}
                     onChangePriority={handleChangePriority}
+                    onDragStartItem={(id) => setDraggedTaskId(id)}
+                    onDragOverItem={(id) => setDragTargetId(id)}
+                    onDragEndItem={() => {
+                      setDraggedTaskId(null);
+                      setDragTargetId(null);
+                    }}
+                    onDropItem={handleReorderTasks}
+                    isBeingDragged={draggedTaskId === task.id}
+                    isDragTarget={dragTargetId === task.id && draggedTaskId !== task.id}
                   />
                 ))}
               </div>

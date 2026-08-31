@@ -9,8 +9,8 @@ interface CategoryTabsProps {
   onPriorityFilterChange: (p: 'all' | TaskPriority) => void;
   searchQuery: string;
   onSearchQueryChange: (q: string) => void;
-  sortBy: 'dueDate' | 'priority' | 'title';
-  onSortByChange: (s: 'dueDate' | 'priority' | 'title') => void;
+  sortBy: 'custom' | 'dueDate' | 'priority' | 'title';
+  onSortByChange: (s: 'custom' | 'dueDate' | 'priority' | 'title') => void;
   counts: {
     all: number;
     homework: number;
@@ -143,9 +143,10 @@ export const CategoryTabs: React.FC<CategoryTabsProps> = ({
             <select
               id="sort-tasks-select"
               value={sortBy}
-              onChange={(e) => onSortByChange(e.target.value as 'dueDate' | 'priority' | 'title')}
+              onChange={(e) => onSortByChange(e.target.value as 'custom' | 'dueDate' | 'priority' | 'title')}
               className="bg-white border border-zinc-200/80 text-zinc-700 text-[11px] font-bold rounded-xl px-2.5 py-2 appearance-none pr-7 focus:outline-none focus:ring-2 focus:ring-[#18453B]/20 focus:border-[#18453B] cursor-pointer shadow-sm"
             >
+              <option value="custom">Sort: Custom Order</option>
               <option value="dueDate">Sort: Due Date</option>
               <option value="priority">Sort: Priority</option>
               <option value="title">Sort: Title (A-Z)</option>
