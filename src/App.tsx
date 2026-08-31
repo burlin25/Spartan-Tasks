@@ -272,6 +272,21 @@ export default function App() {
     setDragTargetId(null);
   };
 
+  const handleMoveTask = (taskId: string, direction: 'up' | 'down') => {
+    setTasks(prev => {
+      const index = prev.findIndex(t => t.id === taskId);
+      if (index === -1) return prev;
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev;
+      const updated = [...prev];
+      const [moved] = updated.splice(index, 1);
+      updated.splice(targetIndex, 0, moved);
+      return updated;
+    });
+    setSortBy('custom');
+    soundManager.playStepSound();
+  };
+
   const handleAddTask = (newTaskData: Omit<Task, 'id' | 'createdAt' | 'completed'>) => {
     const newTask: Task = {
       ...newTaskData,
@@ -395,7 +410,7 @@ export default function App() {
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {filteredTasks.slice(0, 5).map(task => (
+                  {filteredTasks.slice(0, 5).map((task, idx) => (
                     <TaskItem
                       key={task.id}
                       task={task}
@@ -409,6 +424,10 @@ export default function App() {
                         setDragTargetId(null);
                       }}
                       onDropItem={handleReorderTasks}
+                      onMoveUp={(id) => handleMoveTask(id, 'up')}
+                      onMoveDown={(id) => handleMoveTask(id, 'down')}
+                      isFirstInList={idx === 0}
+                      isLastInList={idx === Math.min(filteredTasks.length, 5) - 1}
                       isBeingDragged={draggedTaskId === task.id}
                       isDragTarget={dragTargetId === task.id && draggedTaskId !== task.id}
                     />
@@ -482,7 +501,7 @@ export default function App() {
               </div>
             ) : (
               <div className="space-y-2.5">
-                {filteredTasks.map(task => (
+                {filteredTasks.map((task, idx) => (
                   <TaskItem
                     key={task.id}
                     task={task}
@@ -496,6 +515,10 @@ export default function App() {
                       setDragTargetId(null);
                     }}
                     onDropItem={handleReorderTasks}
+                    onMoveUp={(id) => handleMoveTask(id, 'up')}
+                    onMoveDown={(id) => handleMoveTask(id, 'down')}
+                    isFirstInList={idx === 0}
+                    isLastInList={idx === filteredTasks.length - 1}
                     isBeingDragged={draggedTaskId === task.id}
                     isDragTarget={dragTargetId === task.id && draggedTaskId !== task.id}
                   />

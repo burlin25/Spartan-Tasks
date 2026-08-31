@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, Calendar, Pin, GripVertical, BookOpen, Rocket, Shield, HelpCircle, Flame } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Check, Calendar, Pin, GripVertical, BookOpen, Rocket, Shield, HelpCircle, Flame, ChevronUp, ChevronDown } from 'lucide-react';
 import { Task, TaskPriority, TaskCategory } from '../types';
 import { soundManager } from '../utils/sound';
 import confetti from 'canvas-confetti';
@@ -14,6 +14,10 @@ interface TaskItemProps {
   onDragOverItem?: (id: string) => void;
   onDragEndItem?: () => void;
   onDropItem?: (sourceId: string, targetId: string) => void;
+  onMoveUp?: (id: string) => void;
+  onMoveDown?: (id: string) => void;
+  isFirstInList?: boolean;
+  isLastInList?: boolean;
   isBeingDragged?: boolean;
   isDragTarget?: boolean;
 }
@@ -27,10 +31,16 @@ export const TaskItem: React.FC<TaskItemProps> = ({
   onDragOverItem,
   onDragEndItem,
   onDropItem,
+  onMoveUp,
+  onMoveDown,
+  isFirstInList = false,
+  isLastInList = false,
   isBeingDragged = false,
   isDragTarget = false,
 }) => {
   const [isLocalDragOver, setIsLocalDragOver] = useState(false);
+  const [showMobileReorder, setShowMobileReorder] = useState(false);
+  const touchCurrentTargetRef = useRef<string | null>(null);
 
   // Category Icon & Styling
   const getCategoryDetails = (category: TaskCategory) => {
@@ -103,7 +113,7 @@ export const TaskItem: React.FC<TaskItemProps> = ({
     onChangePriority(task.id, nextPri[task.priority]);
   };
 
-  // Drag and Drop Event Handlers
+  // Desktop Drag and Drop Event Handlers
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.setData('text/plain', task.id);
     e.dataTransfer.effectAllowed = 'move';
@@ -140,6 +150,47 @@ export const TaskItem: React.FC<TaskItemProps> = ({
 
   const handleDragEnd = () => {
     setIsLocalDragOver(false);
+    if (onDragEndItem) {
+      onDragEndItem();
+    }
+  };
+
+  // Mobile / iOS Safari Touch Drag Event Handlers
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (task.completed) return;
+    touchCurrentTargetRef.current = null;
+    if (onDragStartItem) {
+      onDragStartItem(task.id);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (task.completed) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+
+    // Find element under finger on iOS
+    const element = document.elementFromPoint(touch.clientX, touch.clientY);
+    const targetCard = element?.closest('[id^="task-item-"]');
+    if (targetCard) {
+      const targetId = targetCard.id.replace('task-item-', '');
+      if (targetId && targetId !== task.id) {
+        touchCurrentTargetRef.current = targetId;
+        if (onDragOverItem) {
+          onDragOverItem(targetId);
+        }
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (task.completed) return;
+    const targetId = touchCurrentTargetRef.current;
+    if (targetId && onDropItem && targetId !== task.id) {
+      soundManager.playStepSound();
+      onDropItem(task.id, targetId);
+    }
+    touchCurrentTargetRef.current = null;
     if (onDragEndItem) {
       onDragEndItem();
     }
@@ -204,8 +255,8 @@ export const TaskItem: React.FC<TaskItemProps> = ({
               {task.title}
             </h3>
 
-            {/* Top Right Action Controls: Drag Handle & Pin */}
-            <div className="flex items-center gap-1 shrink-0">
+            {/* Top Right Action Controls: Drag Handle, Quick Move & Pin */}
+            <div className="flex items-center gap-1 shrink-0 relative">
               {onTogglePin && !task.completed && (
                 <button
                   id={`pin-task-${task.id}`}
@@ -223,21 +274,64 @@ export const TaskItem: React.FC<TaskItemProps> = ({
                 </button>
               )}
 
-              {/* Drag Handle Button replacing the trash icon in top right */}
+              {/* iOS Touch-Ready Drag Handle & Quick Reorder */}
               {!task.completed && (
-                <button
-                  id={`drag-task-${task.id}`}
-                  type="button"
-                  aria-label="Drag and drop to reorder"
-                  className="p-1.5 rounded-lg text-zinc-400 hover:text-[#18453B] hover:bg-emerald-50 cursor-grab active:cursor-grabbing transition-colors touch-none"
-                  title="Drag to reorder in list"
-                  onMouseDown={(e) => {
-                    // Prevent text selection during drag initiation
-                    e.stopPropagation();
-                  }}
-                >
-                  <GripVertical className="w-4 h-4" />
-                </button>
+                <div className="relative flex items-center">
+                  <button
+                    id={`drag-task-${task.id}`}
+                    type="button"
+                    aria-label="Drag or tap to reorder"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowMobileReorder(prev => !prev);
+                    }}
+                    onTouchStart={handleTouchStart}
+                    onTouchMove={handleTouchMove}
+                    onTouchEnd={handleTouchEnd}
+                    onTouchCancel={handleTouchEnd}
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-[#18453B] active:text-[#18453B] hover:bg-emerald-50 active:bg-emerald-100 cursor-grab active:cursor-grabbing transition-colors select-none touch-none"
+                    title="Drag on screen or tap for quick move buttons"
+                  >
+                    <GripVertical className="w-4 h-4" />
+                  </button>
+
+                  {/* Mobile Quick Reorder Dropdown (appears on tap for instant one-touch ordering on phones) */}
+                  {showMobileReorder && (
+                    <div
+                      className="absolute right-0 top-8 z-30 bg-white border border-zinc-200 rounded-xl shadow-lg p-1 flex items-center gap-1 animate-in fade-in zoom-in-95 duration-150"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {onMoveUp && !isFirstInList && (
+                        <button
+                          id={`move-up-task-${task.id}`}
+                          onClick={() => {
+                            onMoveUp(task.id);
+                            setShowMobileReorder(false);
+                          }}
+                          className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-zinc-700 hover:text-[#18453B] hover:bg-emerald-50 active:bg-emerald-100 rounded-lg transition-colors"
+                          title="Move Up"
+                        >
+                          <ChevronUp className="w-3.5 h-3.5" />
+                          Up
+                        </button>
+                      )}
+                      {onMoveDown && !isLastInList && (
+                        <button
+                          id={`move-down-task-${task.id}`}
+                          onClick={() => {
+                            onMoveDown(task.id);
+                            setShowMobileReorder(false);
+                          }}
+                          className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-zinc-700 hover:text-[#18453B] hover:bg-emerald-50 active:bg-emerald-100 rounded-lg transition-colors"
+                          title="Move Down"
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                          Down
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>
