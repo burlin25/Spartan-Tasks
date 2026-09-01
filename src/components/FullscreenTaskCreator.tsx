@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ArrowLeft, ArrowRight, Check, Calendar, Flame, AlertCircle, BookOpen, Rocket, Shield, HelpCircle, History } from 'lucide-react';
+import { X, ArrowLeft, ArrowRight, Check, Calendar, CalendarOff, Flame, AlertCircle, BookOpen, Rocket, Shield, HelpCircle, History } from 'lucide-react';
 import { Task, TaskCategory, TaskPriority } from '../types';
 import { soundManager } from '../utils/sound';
 import { loadTagHistory, saveTagToHistory } from '../utils/storage';
@@ -27,6 +27,7 @@ export const FullscreenTaskCreator: React.FC<FullscreenTaskCreatorProps> = ({
   const [title, setTitle] = useState<string>('');
   const [category, setCategory] = useState<TaskCategory>(initialCategory);
   const [courseTag, setCourseTag] = useState<string>('');
+  const [hasDueDate, setHasDueDate] = useState<boolean>(true);
   const [dueDate, setDueDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [dueTime, setDueTime] = useState<string>('23:59');
   const [priority, setPriority] = useState<TaskPriority>('medium');
@@ -44,6 +45,7 @@ export const FullscreenTaskCreator: React.FC<FullscreenTaskCreatorProps> = ({
       setTitle('');
       setCategory(initialCategory || 'homework');
       setCourseTag('');
+      setHasDueDate(true);
       setDueDate(new Date().toISOString().split('T')[0]);
       setDueTime('23:59');
       setPriority('medium');
@@ -90,11 +92,12 @@ export const FullscreenTaskCreator: React.FC<FullscreenTaskCreatorProps> = ({
   };
 
   const quickDatePresets = [
-    { label: 'Today', date: getRelativeDateStr(0), time: '23:59' },
-    { label: 'Tomorrow', date: getRelativeDateStr(1), time: '23:59' },
-    { label: 'This Friday', date: getUpcomingFriday(), time: '23:59' },
-    { label: 'Sunday Night', date: getUpcomingSunday(), time: '23:59' },
-    { label: 'Next Week', date: getRelativeDateStr(7), time: '23:59' },
+    { label: 'No Due Date', isNoDate: true, date: '', time: '' },
+    { label: 'Today', isNoDate: false, date: getRelativeDateStr(0), time: '23:59' },
+    { label: 'Tomorrow', isNoDate: false, date: getRelativeDateStr(1), time: '23:59' },
+    { label: 'This Friday', isNoDate: false, date: getUpcomingFriday(), time: '23:59' },
+    { label: 'Sunday Night', isNoDate: false, date: getUpcomingSunday(), time: '23:59' },
+    { label: 'Next Week', isNoDate: false, date: getRelativeDateStr(7), time: '23:59' },
   ];
 
   const handleNext = () => {
@@ -122,8 +125,8 @@ export const FullscreenTaskCreator: React.FC<FullscreenTaskCreatorProps> = ({
       onAddTask({
         title: title.trim(),
         courseOrClubTag: courseTag.trim() || undefined,
-        dueDate,
-        dueTime: dueTime || undefined,
+        dueDate: hasDueDate && dueDate.trim() ? dueDate.trim() : undefined,
+        dueTime: hasDueDate && dueTime.trim() ? dueTime.trim() : undefined,
         priority,
         category,
       });
@@ -500,15 +503,21 @@ export const FullscreenTaskCreator: React.FC<FullscreenTaskCreatorProps> = ({
               {/* Quick Presets */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {quickDatePresets.map((preset) => {
-                  const isSelected = dueDate === preset.date;
+                  const isSelected = preset.isNoDate ? !hasDueDate : hasDueDate && dueDate === preset.date;
                   return (
                     <button
                       key={preset.label}
                       type="button"
+                      id={`preset-date-${preset.label.toLowerCase().replace(/\s+/g, '-')}`}
                       onClick={() => {
                         soundManager.playStepSound();
-                        setDueDate(preset.date);
-                        setDueTime(preset.time);
+                        if (preset.isNoDate) {
+                          setHasDueDate(false);
+                        } else {
+                          setHasDueDate(true);
+                          setDueDate(preset.date);
+                          setDueTime(preset.time || '23:59');
+                        }
                       }}
                       className={`p-3 rounded-2xl border text-left font-bold transition-all flex flex-col justify-between ${
                         isSelected
@@ -516,9 +525,12 @@ export const FullscreenTaskCreator: React.FC<FullscreenTaskCreatorProps> = ({
                           : 'bg-white text-zinc-800 border-zinc-200/80 hover:bg-zinc-50 hover:border-zinc-300 shadow-xs'
                       }`}
                     >
-                      <span className="text-xs font-bold">{preset.label}</span>
+                      <div className="flex items-center gap-1.5">
+                        {preset.isNoDate && <CalendarOff className="w-3.5 h-3.5" />}
+                        <span className="text-xs font-bold">{preset.label}</span>
+                      </div>
                       <span className={`text-[10px] mt-0.5 font-normal ${isSelected ? 'text-emerald-100' : 'text-zinc-400'}`}>
-                        {preset.date}
+                        {preset.isNoDate ? 'Flexible / Someday' : preset.date}
                       </span>
                     </button>
                   );
@@ -526,17 +538,35 @@ export const FullscreenTaskCreator: React.FC<FullscreenTaskCreatorProps> = ({
               </div>
 
               {/* Custom Date & Time Inputs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 transition-opacity ${!hasDueDate ? 'opacity-50' : 'opacity-100'}`}>
                 <div>
-                  <label htmlFor="wizard-due-date-custom" className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1">
-                    Custom Date
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="wizard-due-date-custom" className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
+                      Custom Date
+                    </label>
+                    {!hasDueDate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHasDueDate(true);
+                          setDueDate(new Date().toISOString().split('T')[0]);
+                        }}
+                        className="text-[10px] font-bold text-[#18453B] hover:underline"
+                      >
+                        Set Date
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="date"
                     id="wizard-due-date-custom"
                     value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="w-full bg-white border border-zinc-200 focus:border-[#18453B] text-zinc-900 font-bold text-xs rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-[#18453B]/20 shadow-xs"
+                    disabled={!hasDueDate}
+                    onChange={(e) => {
+                      setHasDueDate(true);
+                      setDueDate(e.target.value);
+                    }}
+                    className="w-full bg-white border border-zinc-200 focus:border-[#18453B] text-zinc-900 font-bold text-xs rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-[#18453B]/20 shadow-xs disabled:bg-zinc-100 disabled:text-zinc-400"
                   />
                 </div>
 
@@ -548,12 +578,23 @@ export const FullscreenTaskCreator: React.FC<FullscreenTaskCreatorProps> = ({
                     type="text"
                     id="wizard-due-time-custom"
                     value={dueTime}
-                    onChange={(e) => setDueTime(e.target.value)}
+                    disabled={!hasDueDate}
+                    onChange={(e) => {
+                      setHasDueDate(true);
+                      setDueTime(e.target.value);
+                    }}
                     placeholder="23:59"
-                    className="w-full bg-white border border-zinc-200 focus:border-[#18453B] text-zinc-900 font-bold text-xs rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-[#18453B]/20 shadow-xs"
+                    className="w-full bg-white border border-zinc-200 focus:border-[#18453B] text-zinc-900 font-bold text-xs rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-[#18453B]/20 shadow-xs disabled:bg-zinc-100 disabled:text-zinc-400"
                   />
                 </div>
               </div>
+
+              {!hasDueDate && (
+                <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-xl p-2.5 flex items-center gap-2 text-xs text-[#18453B] font-medium">
+                  <CalendarOff className="w-4 h-4 shrink-0" />
+                  <span>No deadline set — this task will be kept in your task list without countdown alerts.</span>
+                </div>
+              )}
 
               {/* Priority Selection */}
               <div className="space-y-1.5 pt-1">

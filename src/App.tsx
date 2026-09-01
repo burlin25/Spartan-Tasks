@@ -17,10 +17,27 @@ import { CategoryTabs } from './components/CategoryTabs';
 import { TaskItem } from './components/TaskItem';
 import { FullscreenTaskCreator } from './components/FullscreenTaskCreator';
 import { CompletedWeekView } from './components/CompletedWeekView';
+import { CalendarView } from './components/CalendarView';
 import { SettingsModal } from './components/SettingsModal';
+import { EditTaskModal } from './components/EditTaskModal';
 import { BottomNavigation } from './components/BottomNavigation';
 import { Plus, CheckCircle2, RotateCcw, AlertTriangle, Sparkles, BookOpen, Rocket, Shield } from 'lucide-react';
 import confetti from 'canvas-confetti';
+
+// Safe date comparator: items with due dates appear in order, items without due dates follow
+function compareDueDates(a: Task, b: Task): number {
+  if (a.dueDate && b.dueDate) {
+    const dueDiff = a.dueDate.localeCompare(b.dueDate);
+    if (dueDiff !== 0) return dueDiff;
+    if (a.dueTime && b.dueTime) return a.dueTime.localeCompare(b.dueTime);
+    if (a.dueTime && !b.dueTime) return -1;
+    if (!a.dueTime && b.dueTime) return 1;
+    return 0;
+  }
+  if (a.dueDate && !b.dueDate) return -1;
+  if (!a.dueDate && b.dueDate) return 1;
+  return 0;
+}
 
 export default function App() {
   // Core application state
@@ -39,6 +56,7 @@ export default function App() {
   const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
   const [wizardInitialCategory, setWizardInitialCategory] = useState<TaskCategory>('homework');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   // Undo Toast state
   const [undoToast, setUndoToast] = useState<{ task: Task; timeoutId: number } | null>(null);
@@ -89,10 +107,9 @@ export default function App() {
       const priOrder = { high: 0, medium: 1, low: 2 };
       const priDiff = priOrder[a.priority] - priOrder[b.priority];
       if (priDiff !== 0) return priDiff;
-      const dueDiff = a.dueDate.localeCompare(b.dueDate);
+      const dueDiff = compareDueDates(a, b);
       if (dueDiff !== 0) return dueDiff;
-      if (a.dueTime && b.dueTime) return a.dueTime.localeCompare(b.dueTime);
-      return 0;
+      return a.title.localeCompare(b.title);
     });
   }, [tasks, overdue]);
 
@@ -144,16 +161,12 @@ export default function App() {
           if (priDiff !== 0) return priDiff;
           
           // Same priority level: sooner due date on top
-          const dueDiff = a.dueDate.localeCompare(b.dueDate);
+          const dueDiff = compareDueDates(a, b);
           if (dueDiff !== 0) return dueDiff;
-          if (a.dueTime && b.dueTime) return a.dueTime.localeCompare(b.dueTime);
-          if (a.dueTime && !b.dueTime) return -1;
-          if (!a.dueTime && b.dueTime) return 1;
           return a.title.localeCompare(b.title);
         } else if (sortBy === 'dueDate') {
-          const dueDiff = a.dueDate.localeCompare(b.dueDate);
+          const dueDiff = compareDueDates(a, b);
           if (dueDiff !== 0) return dueDiff;
-          if (a.dueTime && b.dueTime) return a.dueTime.localeCompare(b.dueTime);
           const priOrder = { high: 0, medium: 1, low: 2 };
           return priOrder[a.priority] - priOrder[b.priority];
         } else if (sortBy === 'title') {
@@ -297,6 +310,15 @@ export default function App() {
     setTasks(prev => [newTask, ...prev]);
   };
 
+  const handleOpenEditTask = (task: Task) => {
+    setEditingTask(task);
+  };
+
+  const handleSaveEditedTask = (updatedTask: Task) => {
+    setTasks(prev => prev.map(t => (t.id === updatedTask.id ? updatedTask : t)));
+    setEditingTask(null);
+  };
+
   const openCreateWizard = (category?: TaskCategory) => {
     soundManager.playStepSound();
     if (category) {
@@ -415,6 +437,7 @@ export default function App() {
                       key={task.id}
                       task={task}
                       onToggleComplete={handleToggleComplete}
+                      onEdit={handleOpenEditTask}
                       onTogglePin={handleTogglePin}
                       onChangePriority={handleChangePriority}
                       onDragStartItem={(id) => setDraggedTaskId(id)}
@@ -506,6 +529,7 @@ export default function App() {
                     key={task.id}
                     task={task}
                     onToggleComplete={handleToggleComplete}
+                    onEdit={handleOpenEditTask}
                     onTogglePin={handleTogglePin}
                     onChangePriority={handleChangePriority}
                     onDragStartItem={(id) => setDraggedTaskId(id)}
@@ -538,6 +562,18 @@ export default function App() {
             onCelebrate={handleCelebrate}
           />
         )}
+
+        {/* Visual Calendar View */}
+        {activeTab === 'calendar' && (
+          <CalendarView
+            tasks={tasks}
+            onToggleComplete={handleToggleComplete}
+            onEdit={handleOpenEditTask}
+            onTogglePin={handleTogglePin}
+            onChangePriority={handleChangePriority}
+            onOpenCreateWizard={openCreateWizard}
+          />
+        )}
       </main>
 
       {/* Undo Delete Toast */}
@@ -566,6 +602,15 @@ export default function App() {
         onClose={() => setIsWizardOpen(false)}
         onAddTask={handleAddTask}
         initialCategory={wizardInitialCategory}
+      />
+
+      {/* Edit Task Modal */}
+      <EditTaskModal
+        isOpen={editingTask !== null}
+        task={editingTask}
+        onClose={() => setEditingTask(null)}
+        onSaveTask={handleSaveEditedTask}
+        onDeleteTask={handleDeleteTask}
       />
 
       {/* Settings & Info Modal */}

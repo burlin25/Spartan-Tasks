@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, CheckSquare, Plus, CheckCheck, BookOpen, Rocket, Shield } from 'lucide-react';
+import { LayoutDashboard, CheckSquare, Plus, CheckCheck, Calendar } from 'lucide-react';
 import { ActiveTab } from '../types';
 
 interface BottomNavigationProps {
@@ -80,16 +80,16 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           )}
         </button>
 
-        {/* Quick Homework / Club Shortcut */}
+        {/* Visual Calendar Tab */}
         <button
-          id="nav-tab-homework"
-          onClick={() => onTabChange('homework')}
+          id="nav-tab-calendar"
+          onClick={() => onTabChange('calendar')}
           className={`flex flex-col items-center gap-1 py-1 px-3 rounded-2xl transition-all ${
-            activeTab === 'homework' ? 'text-[#18453B] font-extrabold scale-105' : 'hover:text-zinc-800'
+            activeTab === 'calendar' ? 'text-[#18453B] font-extrabold scale-105' : 'hover:text-zinc-800'
           }`}
         >
-          <BookOpen className="w-5 h-5" />
-          <span className="text-[10px] tracking-tight">HW</span>
+          <Calendar className="w-5 h-5" />
+          <span className="text-[10px] tracking-tight">Calendar</span>
         </button>
       </div>
     </nav>

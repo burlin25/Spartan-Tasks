@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Check, Calendar, Pin, GripVertical, BookOpen, Rocket, Shield, HelpCircle, Flame, ChevronUp, ChevronDown } from 'lucide-react';
+import { Check, Calendar, CalendarOff, Pin, GripVertical, BookOpen, Rocket, Shield, HelpCircle, Flame, ChevronUp, ChevronDown, Pencil } from 'lucide-react';
 import { Task, TaskPriority, TaskCategory } from '../types';
 import { soundManager } from '../utils/sound';
 import confetti from 'canvas-confetti';
@@ -7,6 +7,7 @@ import confetti from 'canvas-confetti';
 interface TaskItemProps {
   task: Task;
   onToggleComplete: (id: string) => void;
+  onEdit?: (task: Task) => void;
   onDelete?: (id: string) => void;
   onTogglePin?: (id: string) => void;
   onChangePriority?: (id: string, priority: TaskPriority) => void;
@@ -25,6 +26,7 @@ interface TaskItemProps {
 export const TaskItem: React.FC<TaskItemProps> = ({
   task,
   onToggleComplete,
+  onEdit,
   onTogglePin,
   onChangePriority,
   onDragStartItem,
@@ -60,7 +62,10 @@ export const TaskItem: React.FC<TaskItemProps> = ({
   const CatIcon = catDetails.icon;
 
   // Due date relative calculations
-  const getDueStatus = (dateStr: string) => {
+  const getDueStatus = (dateStr?: string) => {
+    if (!dateStr) {
+      return { text: 'No Due Date', isOverdue: false, badgeClass: 'bg-zinc-100 text-zinc-500 border-zinc-200' };
+    }
     const today = new Date().toISOString().split('T')[0];
     const target = dateStr;
 
@@ -255,8 +260,24 @@ export const TaskItem: React.FC<TaskItemProps> = ({
               {task.title}
             </h3>
 
-            {/* Top Right Action Controls: Drag Handle, Quick Move & Pin */}
+            {/* Top Right Action Controls: Pencil Edit, Pin, Drag Handle */}
             <div className="flex items-center gap-1 shrink-0 relative">
+              {onEdit && (
+                <button
+                  id={`edit-task-${task.id}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    soundManager.playStepSound();
+                    onEdit(task);
+                  }}
+                  className="p-1.5 rounded-lg text-xs text-zinc-400 hover:text-[#18453B] hover:bg-emerald-50 active:bg-emerald-100 transition-colors opacity-90 sm:opacity-0 group-hover:opacity-100"
+                  title="Edit assignment details"
+                  aria-label="Edit assignment"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              )}
+
               {onTogglePin && !task.completed && (
                 <button
                   id={`pin-task-${task.id}`}
@@ -367,7 +388,7 @@ export const TaskItem: React.FC<TaskItemProps> = ({
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] border ${dueStatus.badgeClass}`}
             >
-              <Calendar className="w-3 h-3" />
+              {task.dueDate ? <Calendar className="w-3 h-3" /> : <CalendarOff className="w-3 h-3" />}
               {dueStatus.text}
               {task.dueTime && <span className="opacity-80 font-normal">@{task.dueTime}</span>}
             </span>

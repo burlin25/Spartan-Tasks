@@ -113,7 +113,9 @@ export const DashboardSummary: React.FC<DashboardSummaryProps> = ({
               {urgentTasks[0].title}
             </p>
             <span className="text-[10px] text-rose-600 font-medium">
-              Due {urgentTasks[0].dueDate === new Date().toISOString().split('T')[0] ? 'Today' : urgentTasks[0].dueDate}
+              {urgentTasks[0].dueDate
+                ? `Due ${urgentTasks[0].dueDate === new Date().toISOString().split('T')[0] ? 'Today' : urgentTasks[0].dueDate}`
+                : 'High Priority Task'}
               {urgentTasks[0].dueTime ? ` at ${urgentTasks[0].dueTime}` : ''}
             </span>
           </div>

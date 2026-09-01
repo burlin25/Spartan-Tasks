@@ -55,6 +55,7 @@ export class NotificationManager {
     const dueToday: Task[] = [];
 
     uncompleted.forEach(task => {
+      if (!task.dueDate) return;
       if (task.dueDate < todayStr) {
         overdue.push(task);
       } else if (task.dueDate === todayStr) {

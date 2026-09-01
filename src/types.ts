@@ -4,7 +4,7 @@ export type TaskPriority = 'high' | 'medium' | 'low';
 export interface Task {
   id: string;
   title: string;
-  dueDate: string; // YYYY-MM-DD
+  dueDate?: string; // YYYY-MM-DD (optional for no due date)
   dueTime?: string; // HH:mm
   priority: TaskPriority;
   category: TaskCategory;
@@ -16,7 +16,7 @@ export interface Task {
   pinned?: boolean;
 }
 
-export type ActiveTab = 'dashboard' | 'all' | 'homework' | 'project' | 'club' | 'completed_week';
+export type ActiveTab = 'dashboard' | 'all' | 'homework' | 'project' | 'club' | 'completed_week' | 'calendar';
 
 export interface UserSettings {
   soundEnabled: boolean;
