@@ -70,10 +70,10 @@ export const CompletedWeekView: React.FC<CompletedWeekViewProps> = ({
                 id="clear-completed-history-btn"
                 onClick={onClearCompletedHistory}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white/10 text-emerald-100 hover:bg-white/20 transition-all"
-                title="Clear completed tasks"
+                title="Clear only tasks completed this week"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Clear Completed
+                Clear This Week
               </button>
             )}
           </div>

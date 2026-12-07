@@ -7,6 +7,7 @@ import {
   saveSettingsToStorage,
   calculateWeeklyStats,
   isCompletedThisWeek,
+  clearCompletedThisWeek,
   INITIAL_SPARTAN_TASKS,
 } from './utils/storage';
 import { soundManager } from './utils/sound';
@@ -332,9 +333,9 @@ export default function App() {
   };
 
   const handleClearCompletedHistory = () => {
-    if (confirm('Clear completed history for this week?')) {
+    if (confirm('Clear only tasks completed this week? Older history and unfinished tasks will be kept.')) {
       soundManager.playDeleteSound();
-      setTasks(prev => prev.filter(t => !t.completed));
+      setTasks(prev => clearCompletedThisWeek(prev));
     }
   };
 
