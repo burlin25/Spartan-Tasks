@@ -80,21 +80,23 @@ export function saveSettingsToStorage(settings: UserSettings): void {
   }
 }
 
-// Check if a date string/timestamp is within the current week (Sunday to Saturday or last 7 days)
-export function isCompletedThisWeek(completedAt?: string): boolean {
+// Use the local calendar week, Sunday at midnight through the next Sunday.
+export function isCompletedThisWeek(completedAt?: string, now = new Date()): boolean {
   if (!completedAt) return false;
   const completedDate = new Date(completedAt);
-  const now = new Date();
-  
-  // Start of current week (Sunday 00:00:00)
+  if (!Number.isFinite(completedDate.getTime())) return false;
+
   const startOfWeek = new Date(now);
   startOfWeek.setDate(now.getDate() - now.getDay());
   startOfWeek.setHours(0, 0, 0, 0);
+  const endOfWeek = new Date(startOfWeek);
+  endOfWeek.setDate(startOfWeek.getDate() + 7);
 
-  // Or within past 7 days
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  
-  return completedDate >= startOfWeek || completedDate >= sevenDaysAgo;
+  return completedDate >= startOfWeek && completedDate < endOfWeek && completedDate <= now;
+}
+
+export function clearCompletedThisWeek(tasks: Task[], now = new Date()): Task[] {
+  return tasks.filter(task => !(task.completed && isCompletedThisWeek(task.completedAt, now)));
 }
 
 export function calculateWeeklyStats(tasks: Task[]): WeeklyStats {
